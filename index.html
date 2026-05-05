@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Registro de Predicación</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <meta name="theme-color" content="#FFD700">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #000;
+      color: gold;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      width: 90%;
+      max-width: 400px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: #111;
+      border-radius: 10px;
+      box-shadow: 0 0 10px gold;
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 5px;
+    }
+    input, textarea {
+      background-color: #222;
+      color: gold;
+    }
+    button {
+      background-color: gold;
+      color: black;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #daa520;
+    }
+    .progreso-container {
+      margin-top: 20px;
+    }
+    .barra {
+      width: 100%;
+      height: 20px;
+      background-color: #333;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #progreso {
+      height: 100%;
+      width: 0%;
+      background-color: gold;
+      transition: width 0.5s;
+    }
+    #faltan {
+      margin-top: 10px;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      background-color: #222;
+      margin: 5px 0;
+      padding: 10px;
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    li button {
+      background-color: red;
+      color: white;
+      padding: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-left: 5px;
+    }
+    li button:first-child {
+      background-color: orange;
+    }
+  </style>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js')
+        .then(reg => console.log('Service Worker registrado'))
+        .catch(err => console.log('Error al registrar Service Worker:', err));
+    }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <h1>Registro de Predicación</h1>
+    <label for="fecha">Fecha:</label>
+    <input type="date" id="fecha" />
+    <label for="horas">Horas predicadas:</label>
+    <input type="number" id="horas" min="0" step="0.5" />
+    <label for="cursos">Cursos bíblicos:</label>
+    <input type="number" id="cursos" min="0" />
+    <label for="notas">Notas:</label>
+    <textarea id="notas"></textarea>
+    <button onclick="registrar()">Registrar</button>
+    <div class="progreso-container">
+      <p>Progreso mensual:</p>
+      <div class="barra">
+        <div id="progreso"></div>
+      </div>
+      <p id="faltan"></p>
+    </div>
+    <h2>Registros del mes</h2>
+    <ul id="lista-registros"></ul>
+    <button onclick="enviarWhatsApp()">Enviar Reporte</button>
+  </div>
+  <script>
+    let registros = JSON.parse(localStorage.getItem('registros')) || [];
+    function registrar() {
+      let fecha = document.getElementById('fecha').value;
+      let horas = parseFloat(document.getElementById('horas').value) || 0;
+      let cursos = parseInt(document.getElementById('cursos').value) || 0;
+      let notas = document.getElementById('notas').value.trim();
+      if (!fecha) {
+        alert("Por favor, selecciona una fecha.");
+        return;
+      }
+      registros.push({ fecha, horas, cursos, notas });
+      localStorage.setItem('registros', JSON.stringify(registros));
+      actualizarProgreso();
+      mostrarRegistros();
+      limpiarFormulario();
+    }
+    function actualizarProgreso() {
+      let totalHoras = registros.reduce((sum, r) => sum + r.horas, 0);
+      let progreso = Math.min((totalHoras / 50) * 100, 100);
+      document.getElementById('progreso').style.width = progreso + "%";
+      let faltan = 50 - totalHoras;
+      document.getElementById('faltan').innerText = "Faltan " + (faltan > 0 ? faltan : 0) + " horas para la meta.";
+    }
+    function mostrarRegistros() {
+      let lista = document.getElementById('lista-registros');
+      lista.innerHTML = "";
+      registros.forEach((r, index) => {
+        let li = document.createElement('li');
+        li.innerHTML = `${r.fecha} - ⏳ ${r.horas}h - 📖 ${r.cursos}
+          <div>
+            <button onclick="editarRegistro(${index})">✏️</button>
+            <button onclick="eliminarRegistro(${index})">❌</button>
+          </div>`;
+        lista.appendChild(li);
+      });
+      actualizarProgreso();
+    }
+    function editarRegistro(index) {
+      let registro = registros[index];
+      document.getElementById('fecha').value = registro.fecha;
+      document.getElementById('horas').value = registro.horas;
+      document.getElementById('cursos').value = registro.cursos;
+      document.getElementById('notas').value = registro.notas;
+      eliminarRegistro(index);
+    }
+    function eliminarRegistro(index) {
+      registros.splice(index, 1);
+      localStorage.setItem('registros', JSON.stringify(registros));
+      mostrarRegistros();
+    }
+    function enviarWhatsApp() {
+      let totalHoras = registros.reduce((sum, r) => sum + r.horas, 0);
+      let totalCursos = registros.reduce((sum, r) => sum + r.cursos, 0);
+      let notas = registros.map(r => r.notas).filter(n => n).join("; ");
+      let fecha = new Date();
+      let mes = fecha.toLocaleString('es-ES', { month: 'long' });
+      let mensaje = `🌟 *Reporte de Predicación* 🌟
+
+👤 *Nombre:* Everardo Ruiz
+📅 *Mes:* ${mes}
+⏳ *Horas:* ${totalHoras}
+📖 *Cursos:* ${totalCursos}
+📝 *Notas:* ${notas || "Sin notas"}
+
+✨ ¡Sigue adelante! ✨`;
+      let url = `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+      window.open(url, '_blank');
+    }
+    function limpiarFormulario() {
+      document.getElementById('fecha').value = '';
+      document.getElementById('horas').value = '';
+      document.getElementById('cursos').value = '';
+      document.getElementById('notas').value = '';
+    }
+    document.addEventListener("DOMContentLoaded", mostrarRegistros);
+  </script>
+</body>
+</html>
